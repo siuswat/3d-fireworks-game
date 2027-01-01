@@ -19,14 +19,19 @@ Create a tactile, realistic 3D free-play fireworks sandbox hosted on GitHub Page
   - Place 3D firework props anywhere on walkable terrain (grass lawn, gravel launch pad, wooden pier).
   - Pre-set shell style, color palette, and launch tilt angle (`-30°`, `-15°`, `0°`, `+15°`, `+30°`) before tapping to rapidly build symmetrical V/W fan rows, or select any placed prop with the Edit tool to adjust tilt, heading (yaw), shell type/palette, or remove it.
   - **Input rule (our call):** In Orbit Mode on iPad finger-touch, a short tap (`< 8px` pointer travel and `< 350ms`) places immediately with a brief golden landing ring and placement sound, while dragging `>= 8px` orbits the camera smoothly. A continuous live 3D ghost preview renders whenever a hover/aim cursor exists (First-Person crosshair, Apple Pencil hover, or desktop mouse).
-- **7-Item Realistic Pyrotechnic Toolkit:**
-  1. **Mortar Tube** — wooden-base launch tube firing one high-altitude aerial shell with a rising comet tail. Selectable burst types: `Peony`, `Chrysanthemum`, `Willow`, `Palm`, `Ring`, `Crossette`, `Crackling Spider`, `Double Ring`; selectable palettes: `Gold Brocade`, `Crimson`, `Sapphire`, `Emerald`, `Silver Strobe`, `Amber Crackler`, `Rainbow`.
+- **11 Ground-Placed Fireworks + Connecting Fuse Line:**
+  1. **Mortar Tube** — wooden-base launch tube firing one high-altitude aerial shell with a rising comet tail. Selectable burst types (10): `Peony`, `Chrysanthemum`, `Willow`, `Palm`, `Ring`, `Crossette`, `Crackling Spider`, `Double Ring`, `Heart`, `Star`; selectable palettes (7): `Gold Brocade`, `Crimson`, `Sapphire`, `Emerald`, `Silver Strobe`, `Amber Crackler`, `Rainbow`.
   2. **16-Shot Cake (Battery)** — taped 4×4 cardboard box firing a choreographed 16-shot volley (straight or fanned) over ~10 seconds, ending with a 3-shot mini-finale salvo.
   3. **Stick Rocket** — wooden guide-stick rocket in a bottle/launch stake; ascends with bright gold tail sparks, screaming whistle, natural slight arc, and crisp star/crackle break.
-  4. **Ground Fountain** — striped conical fountain erupting in multi-stage dense vertical showers of golden/colored sparks and crackle (~8 seconds) with bright warm ground illumination.
+  4. **Ground Fountain (Cone)** — striped conical fountain erupting in multi-stage dense vertical showers of golden/colored sparks and crackle (~8 seconds) with bright warm ground illumination.
   5. **Roman Candle** — staked vertical tube firing 8 sequential glowing comet balls (~0.7s interval) with crackling tails.
   6. **Ground Spinner (Pinwheel)** — flat cardboard/wood disc that spins rapidly across a small ground area emitting tangential spiral sparks and a whistling hum before a final spark pop.
-  7. **Connecting Fuse Line** — tap between placed fireworks (or ground waypoints) to lay visible green visco fuse cords snapped cleanly to firework fuse nozzles. Selectable fuse burn speed (`Slow 1.0 m/s`, `Standard 2.0 m/s`, `Fast 4.0 m/s`).
+  7. **Red Firecracker String** — coiled red-paper string laid across the ground; ripples rapidly along its length with sharp *bang-crack-pop* snaps, bright white/orange flashes, red paper confetti flecks, and ground smoke.
+  8. **Saturn Missile Battery** — compact 25-shot micro-tube block launching a rapid swarm of shrieking whistling micro-rockets with slight erratic wobble and crisp silver crackle pops.
+  9. **Ground Mine (Star Mine)** — wide stubby mortar pot erupting directly from ground level in an explosive V-cone plume of colored comet stars, crackle, and strong warm ground flash.
+  10. **Catherine Wheel (Post Spinner)** — wooden stake mounted with a vertical spinning wheel throwing a glowing 360° circular ring of golden/colored spark arcs on its axle.
+  11. **Strobe Flare (Strobe Pot)** — foil-topped ground flare pot pulsing intense rhythmic bright white/colored strobe flashes (~10s) that dramatically light up nearby props, smoke, ground, and lake reflections.
+  - **Connecting Fuse Line (tool)** — tap between any of the 11 placed fireworks (or ground waypoints) to lay visible green visco fuse cords snapped cleanly to firework fuse nozzles. Selectable fuse burn speed (`Slow 1.0 m/s`, `Standard 2.0 m/s`, `Fast 4.0 m/s`).
 - **Three Ignition Methods & Endless Replay:**
   - **Lighter / Torch:** Tap any unlit firework or fuse endpoint to hold flame to the fuse; a ~1.8s sparking lead-in fuse visibly hisses and burns down before launching.
   - **Fuse Chain Propagation:** Igniting any firework or fuse node sends a visible sparking flame traveling along all connected cords at accurate distance-based timing (safe against branches and cycles; already-lit nodes never double-fire).
@@ -40,10 +45,10 @@ Create a tactile, realistic 3D free-play fireworks sandbox hosted on GitHub Page
   - 3 selectable sky moods: `Midnight` (default), `Twilight`, `Lakeside Mist`.
 - **Welcome Setup, Presets & Local Saves:**
   - Loads with a ready-to-light 3-piece fuse-linked welcome cluster on the gravel pad (Fountain → Cake → Mortar) plus a single-line dismissible starter hint so players can light a real chain reaction within 2 seconds, or place freely right away.
-  - 3 built-in show presets (`Welcome Trio`, `Pier Fan Finale`, `Grand Lake Symphony`) plus saving/loading a custom layout in `localStorage`.
+  - 3 built-in show presets (`Welcome Trio`, `Pier Fan Finale`, `Grand Lake Symphony` featuring firecrackers, ground mines, strobe flares, Catherine wheels, Saturn missiles, cakes, and heart/star mortars) plus saving/loading a custom layout in `localStorage`.
 - **Procedural Spatial Web Audio:**
   - 100% Web Audio API synthesis (zero external audio files), unlocked automatically on the first touch/pointerdown gesture for iPadOS Safari.
-  - Synthesized fuse sizzle, mortar launch *thump*, rocket whistle, fountain roar, spinner buzz, crackling sub-pops, wooden placement *clack*, and sky detonation *BOOM* with distance-based speed-of-sound delay (`clamp(distance / 343, 0.08, 0.45)`) and stereo panning, plus voice limiting and a soft compressor so large finales never clip.
+  - Synthesized fuse sizzle, mortar launch *thump*, rocket whistle, fountain roar, spinner buzz, firecracker snap ripples, Saturn missile whistle swarms, Ground Mine low-end ground blast, Catherine Wheel spinning hiss, Strobe Flare pulsing crackle, crackling sub-pops, wooden placement *clack*, and sky detonation *BOOM* with distance-based speed-of-sound delay (`clamp(distance / 343, 0.08, 0.45)`) and stereo panning, plus voice limiting and a soft compressor so large finales never clip.
 - **iPad Air M4 Web App Polish & GitHub Pages Hosting:**
   - Complete iPadOS Safari no-zoom protection (viewport meta, CSS `touch-action`, 16px form-field floor, non-passive JS listeners blocking `gesture*`, multi-touch outside canvas, rapid non-interactive double-tap, Magic Keyboard trackpad `ctrlKey` wheel pinch, and `Cmd/Ctrl + +/-/_/0`).
   - **PWA scope (our call):** Ship a Web App Manifest + Apple touch icons and standalone fullscreen meta tags (`apple-mobile-web-app-capable`, `black-translucent`) without a Service Worker in v1, avoiding iPadOS standalone cache-staleness issues on GitHub Pages updates.
@@ -71,7 +76,8 @@ Create a tactile, realistic 3D free-play fireworks sandbox hosted on GitHub Page
 - **Target Hardware & Browsers:** iPad Air M4 (iPadOS Safari + Add to Home Screen standalone, landscape & portrait, touch + Apple Pencil + Magic Keyboard) and modern desktop browsers.
 - **Performance & Memory:** Target locked 60+ fps (`dt` clamped to `<= 0.05s`), pre-allocated GPU typed-array particle pools (e.g., 40,000 sparks/stars, 600 lit smoke puffs, pooled dynamic `PointLight`s), `devicePixelRatio` capped at `2`, half-resolution selective bloom and half-resolution water reflection target, and a `Graphics: High / Balanced` setting.
 - **HUD Layout & Modern Web Standards (our call):**
-  - Edge-anchored floating HUD bars each kept `< 12%` of viewport height (compact top-left & top-right corner pills ~52px tall leaving the top-center sky clear; single-row floating bottom dock ~68px tall, horizontally scrollable on narrow viewports) plus a 1-tap `Hide HUD` cinema toggle.
+  - Edge-anchored floating HUD bars each kept `< 12%` of viewport height (compact top-left & top-right corner pills ~52px tall leaving the top-center sky clear; single-row floating bottom dock ~68px tall) plus a 1-tap `Hide HUD` cinema toggle.
+  - Bottom dock splits into a **horizontally scrollable 11-firework tray** on the left/center plus **pinned right-side action tools** (`Fuse`, `🔥 Light`, `⚙ Edit`) so ignition, fuse wiring, and editing are always 1 tap away without scrolling.
   - All interactive controls `>= 44×44 CSS px` touch targets, dynamic viewport units (`100dvw`/`100dvh`), `env(safe-area-inset-*)` padding, `font-size >= 16px` on inputs/selects.
   - Native `popover` (with conditional `@oddbird/popover-polyfill` feature detection) for menus/inspectors and native `<dialog closedby="any">` (with Safari pointerdown/pointerup outside light-dismiss fallback) for confirmations/help.
   - Warm charcoal/gunmetal translucent glass aesthetic with subtle surface texture and warm brass/amber accents (`#e8a849`, `#f4d18b`).
@@ -93,12 +99,13 @@ Create a tactile, realistic 3D free-play fireworks sandbox hosted on GitHub Page
   - Ground-placed fireworks fired like real ones.
   - Hybrid controls (Orbit/Pan/Zoom default + 1-tap First-Person walking/eye-level mode).
   - Approach 1 (Vite + TypeScript + Three.js WebGL2 + custom GPU pyrotechnics).
+  - Expanded 11-firework ground lineup (Mortar Tube, 16-Shot Cake, Stick Rocket, Ground Fountain, Roman Candle, Ground Spinner, Red Firecracker String, Saturn Missile Battery, Ground Mine, Catherine Wheel, Strobe Flare) plus Heart & Star mortar burst shapes (10 shapes total) and Connecting Fuse Line.
 - **Proposed & settled design calls (open for user override):**
   - Lakeside park & walkable wooden pier with real-time rippled water reflections and 3 sky moods (`Midnight`, `Twilight`, `Lakeside Mist`).
-  - 7-item ground arsenal + 8 mortar burst styles × 7 palettes + fuse chain propagation + remote firing box (`Fire All`, `Fire Wave`, `Re-Arm`).
+  - 7 mortar color palettes + fuse chain propagation + remote firing box (`Fire All`, `Fire Wave`, `Re-Arm`).
   - Welcome 3-piece fuse-linked starter cluster + 3 built-in show presets + `localStorage` save/load.
   - 1-tap immediate placement in Orbit Mode on finger-touch (hover ghost in First-Person / Apple Pencil / mouse; pre-placement variant/tilt bar + Edit tool).
-  - Floating corner-pill top HUD + single-row bottom dock (each `< 12%` viewport height, `>= 44px` targets, 1-tap `Hide HUD`).
+  - Floating corner-pill top HUD + single-row bottom dock with scrollable 11-firework tray and pinned `Fuse` / `🔥 Light` / `⚙ Edit` tools (each bar `< 12%` viewport height, `>= 44px` targets, 1-tap `Hide HUD`).
   - Manifest + Apple fullscreen meta tags only (no Service Worker) for v1 PWA.
   - Procedural spatial Web Audio synthesizer and warm charcoal/brass HUD palette.
 
