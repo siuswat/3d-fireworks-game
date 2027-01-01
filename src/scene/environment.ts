@@ -85,14 +85,14 @@ const SKY_FRAG = /* glsl */ `
       }
     }
 
-    // Soft crescent moon
+    // Subtle delicate crescent moon (kept below bloom wash-out threshold)
     float moonDot = dot(d, normalize(uMoonDir));
-    float disc = smoothstep(0.9985, 0.9992, moonDot);
-    vec3 cutoutDir = normalize(uMoonDir + vec3(0.018, 0.011, 0.0));
-    float cutout = smoothstep(0.9984, 0.9991, dot(d, cutoutDir));
-    float crescent = clamp(disc - cutout * 0.96, 0.0, 1.0);
-    float halo = pow(max(0.0, moonDot), 64.0) * 0.22;
-    col += vec3(0.98, 0.93, 0.82) * (crescent * 1.15 + halo);
+    float disc = smoothstep(0.9987, 0.99925, moonDot);
+    vec3 cutoutDir = normalize(uMoonDir + vec3(0.017, 0.011, 0.0));
+    float cutout = smoothstep(0.9986, 0.99915, dot(d, cutoutDir));
+    float crescent = clamp(disc - cutout * 0.97, 0.0, 1.0);
+    float halo = pow(max(0.0, moonDot), 180.0) * 0.09;
+    col += vec3(0.96, 0.91, 0.80) * (crescent * 0.62 + halo);
 
     gl_FragColor = vec4(col, 1.0);
   }
@@ -113,16 +113,16 @@ interface MoodPreset {
 
 const MOOD_PRESETS: Record<SkyMood, MoodPreset> = {
   midnight: {
-    zenith: 0x03060f,
-    mid: 0x081024,
-    horizon: 0x162238,
-    glow: 0x26344c,
-    fog: 0x0c1424,
-    fogDensity: 0.0085,
-    ambient: 0x3f5478,
-    ambientIntensity: 0.55,
-    moonIntensity: 0.55,
-    starBrightness: 1.0,
+    zenith: 0x040711,
+    mid: 0x091228,
+    horizon: 0x1a2842,
+    glow: 0x2c3e59,
+    fog: 0x0d1626,
+    fogDensity: 0.0075,
+    ambient: 0x5c739c,
+    ambientIntensity: 0.92,
+    moonIntensity: 0.78,
+    starBrightness: 0.95,
   },
   twilight: {
     zenith: 0x090f24,
@@ -210,7 +210,7 @@ export class LakesideEnvironment {
     grassGeo.rotateX(-Math.PI / 2);
     const grassMat = new THREE.MeshStandardMaterial({
       color: 0xffffff,
-      map: grassTex ?? undefined,
+      ...(grassTex ? { map: grassTex } : {}),
       roughness: 0.96,
       metalness: 0.0,
     });
@@ -266,7 +266,7 @@ export class LakesideEnvironment {
     gravelGeo.rotateX(-Math.PI / 2);
     const gravelMat = new THREE.MeshStandardMaterial({
       color: 0xffffff,
-      map: gravelTex ?? undefined,
+      ...(gravelTex ? { map: gravelTex } : {}),
       roughness: 0.92,
       metalness: 0.05,
     });
@@ -317,7 +317,7 @@ export class LakesideEnvironment {
     const pierGeo = new THREE.BoxGeometry(PIER_HALF_WIDTH * 2, 0.22, pierLen);
     const pierMat = new THREE.MeshStandardMaterial({
       color: 0xffffff,
-      map: woodTex ?? undefined,
+      ...(woodTex ? { map: woodTex } : {}),
       roughness: 0.85,
       metalness: 0.04,
     });
@@ -374,56 +374,103 @@ export class LakesideEnvironment {
     }
     this.disposables.push(pilingGeo, pilingMat, capGeo, orbGeo, brassMat);
 
-    // 7. Distant Shore Hills & Conifer Tree Silhouettes
-    const hillGeo = new THREE.CylinderGeometry(85, 118, 22, 48, 1, true, Math.PI * 0.1, Math.PI * 0.8);
-    const hillMat = new THREE.MeshBasicMaterial({ color: 0x060b14, side: THREE.DoubleSide });
+    // Subtle warm park fill lights so ground-placed fireworks & fuses read crisply before ignition
+    const padFillLeft = new THREE.PointLight(0xffcb88, 6.2, 18, 1.4);
+    padFillLeft.position.set(-5.8, 3.2, 3.4);
+    const padFillRight = new THREE.PointLight(0x9fb8e0, 4.6, 18, 1.4);
+    padFillRight.position.set(5.8, 3.4, 3.2);
+    this.group.add(padFillLeft, padFillRight);
+
+    // 7. Rolling 360-degree Distant Hills & Natural Low Evergreens
+    const hillGeo = new THREE.CylinderGeometry(96, 118, 18, 72, 1, true);
+    const hPos = hillGeo.attributes.position as THREE.BufferAttribute;
+    for (let i = 0; i < hPos.count; i++) {
+      const y = hPos.getY(i);
+      if (y > 0) {
+        const x = hPos.getX(i);
+        const z = hPos.getZ(i);
+        const ang = Math.atan2(z, x);
+        const ridge =
+          4.2 +
+          Math.sin(ang * 3.0 + 0.6) * 2.4 +
+          Math.cos(ang * 6.0 - 0.8) * 1.4 +
+          Math.sin(ang * 13.0) * 0.6;
+        hPos.setY(i, ridge);
+      } else {
+        hPos.setY(i, -2.5);
+      }
+    }
+    hillGeo.computeVertexNormals();
+    const hillMat = new THREE.MeshBasicMaterial({ color: 0x050912, side: THREE.DoubleSide });
     const hills = new THREE.Mesh(hillGeo, hillMat);
-    hills.position.set(0, 6.5, -24);
-    hills.scale.set(1.25, 1.0, 0.82);
+    hills.position.set(0, 0, -18);
     this.group.add(hills);
     this.disposables.push(hillGeo, hillMat);
 
-    const treeConeGeo = new THREE.ConeGeometry(1.5, 6.5, 6);
-    const treeMat = new THREE.MeshStandardMaterial({ color: 0x0b1510, roughness: 1.0 });
-    const treeCount = 72;
-    const trees = new THREE.InstancedMesh(treeConeGeo, treeMat, treeCount);
+    // Smaller natural lakeside evergreen silhouettes clustered softly along shore & lawn flanks
+    const treeConeGeo = new THREE.ConeGeometry(1.15, 3.6, 7);
+    const treeTopGeo = new THREE.ConeGeometry(0.8, 2.7, 7);
+    const treeMat = new THREE.MeshStandardMaterial({ color: 0x0a1411, roughness: 1.0 });
+    const treeCount = 86;
+    const treesBase = new THREE.InstancedMesh(treeConeGeo, treeMat, treeCount);
+    const treesTop = new THREE.InstancedMesh(treeTopGeo, treeMat, treeCount);
     for (let i = 0; i < treeCount; i++) {
-      const side = i < 28 ? (i % 2 === 0 ? -1 : 1) : 0;
       let tx: number;
       let tz: number;
-      let sc = 0.8 + (i % 5) * 0.25;
-      if (side !== 0) {
-        tx = side * (16 + ((i * 7) % 16));
-        tz = 1.5 + ((i * 5) % 17);
+      let sc = 0.72 + ((i * 19) % 10) * 0.065;
+      if (i < 24) {
+        const side = i % 2 === 0 ? -1 : 1;
+        tx = side * (17.5 + ((i * 7) % 12));
+        tz = 1.5 + ((i * 5) % 16);
+        sc = 0.85 + ((i * 13) % 8) * 0.08;
       } else {
-        // Distant shoreline treeline behind the lake
-        const t = (i - 28) / (treeCount - 28 - 1);
-        const angle = -Math.PI * 0.42 + t * Math.PI * 0.84;
-        tx = Math.sin(angle) * 96;
-        tz = -18 - Math.cos(angle) * 78;
-        sc = 1.8 + (i % 4) * 0.55;
+        const t = (i - 24) / (treeCount - 24 - 1);
+        const angle = -Math.PI * 0.48 + t * Math.PI * 0.96;
+        const rad = 92 + ((i * 11) % 7);
+        tx = Math.sin(angle) * rad;
+        tz = -18 - Math.cos(angle) * rad * 0.94;
+        sc = 1.05 + ((i * 7) % 6) * 0.14;
       }
-      dummy.position.set(tx, 3.0 * sc - 0.2, tz);
+      dummy.position.set(tx, 1.5 * sc - 0.15, tz);
       dummy.rotation.set(0, i * 1.7, 0);
       dummy.scale.set(sc, sc, sc);
       dummy.updateMatrix();
-      trees.setMatrixAt(i, dummy.matrix);
-    }
-    this.group.add(trees);
-    this.disposables.push(treeConeGeo, treeMat);
+      treesBase.setMatrixAt(i, dummy.matrix);
 
-    // 8. Tiny Distant Warm Shore Lights (adds depth & lake reflections)
-    const shoreCount = 34;
+      dummy.position.set(tx, 3.05 * sc - 0.15, tz);
+      dummy.scale.set(sc * 0.92, sc * 0.95, sc * 0.92);
+      dummy.updateMatrix();
+      treesTop.setMatrixAt(i, dummy.matrix);
+    }
+    this.group.add(treesBase, treesTop);
+    this.disposables.push(treeConeGeo, treeTopGeo, treeMat);
+
+    // 8. Soft Circular Bokeh Distant Warm Shore Lights (no square sprites)
+    const bokehTex = createProceduralTexture((ctx, s) => {
+      const grad = ctx.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
+      grad.addColorStop(0.0, 'rgba(255, 248, 224, 1.0)');
+      grad.addColorStop(0.3, 'rgba(255, 210, 140, 0.85)');
+      grad.addColorStop(0.7, 'rgba(255, 175, 92, 0.22)');
+      grad.addColorStop(1.0, 'rgba(255, 160, 60, 0.0)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, s, s);
+    }, 1, 1, 64);
+    if (bokehTex) {
+      bokehTex.wrapS = THREE.ClampToEdgeWrapping;
+      bokehTex.wrapT = THREE.ClampToEdgeWrapping;
+    }
+
+    const shoreCount = 30;
     const shorePos = new Float32Array(shoreCount * 3);
     const shoreColors = new Float32Array(shoreCount * 3);
     const c = new THREE.Color();
     for (let i = 0; i < shoreCount; i++) {
       const t = i / (shoreCount - 1);
-      const angle = -Math.PI * 0.38 + t * Math.PI * 0.76;
-      const rad = 88 + ((i * 13) % 10);
+      const angle = -Math.PI * 0.4 + t * Math.PI * 0.8;
+      const rad = 89 + ((i * 13) % 5);
       shorePos[i * 3] = Math.sin(angle) * rad;
-      shorePos[i * 3 + 1] = 0.8 + (i % 4) * 0.65;
-      shorePos[i * 3 + 2] = -20 - Math.cos(angle) * rad * 0.82;
+      shorePos[i * 3 + 1] = 0.65 + (i % 3) * 0.5;
+      shorePos[i * 3 + 2] = -18 - Math.cos(angle) * rad * 0.92;
       c.setHex(i % 5 === 0 ? 0xffd09a : i % 3 === 0 ? 0xffe4b5 : 0xffad66);
       shoreColors[i * 3] = c.r;
       shoreColors[i * 3 + 1] = c.g;
@@ -433,16 +480,19 @@ export class LakesideEnvironment {
     shoreGeo.setAttribute('position', new THREE.BufferAttribute(shorePos, 3));
     shoreGeo.setAttribute('color', new THREE.BufferAttribute(shoreColors, 3));
     const shoreMat = new THREE.PointsMaterial({
-      size: 1.15,
+      size: 2.2,
       sizeAttenuation: true,
+      ...(bokehTex ? { map: bokehTex } : {}),
       vertexColors: true,
       transparent: true,
       opacity: 0.78,
       depthWrite: false,
+      blending: THREE.AdditiveBlending,
     });
     this.shoreLights = new THREE.Points(shoreGeo, shoreMat);
     this.group.add(this.shoreLights);
     this.disposables.push(shoreGeo, shoreMat);
+    if (bokehTex) this.disposables.push(bokehTex);
 
     this.setSkyMood('midnight', scene);
   }

@@ -387,18 +387,18 @@ export class PyroRuntime {
     }
 
     // Core flash burst sparks
-    for (let i = 0; i < 12; i++) {
+    for (let i = 0; i < 6; i++) {
       this.particles.emitSpark({
         pos: shell.pos,
         vel: {
-          x: (Math.random() - 0.5) * 7,
-          y: (Math.random() - 0.5) * 7,
-          z: (Math.random() - 0.5) * 7,
+          x: (Math.random() - 0.5) * 6,
+          y: (Math.random() - 0.5) * 6,
+          z: (Math.random() - 0.5) * 6,
         },
-        colorHex: 0xffffff,
-        life: 0.14 + Math.random() * 0.08,
-        size: shell.isMini ? 1.1 : 2.1,
-        drag: 3.5,
+        colorHex: palette.accentHex,
+        life: 0.12 + Math.random() * 0.06,
+        size: shell.isMini ? 0.65 : 1.05,
+        drag: 3.8,
         gravityScale: 0.1,
       });
     }

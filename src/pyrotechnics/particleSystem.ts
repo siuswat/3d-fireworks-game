@@ -26,7 +26,7 @@ const SPARK_VERT = /* glsl */ `
     vAlpha = aAlpha;
     vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
     float dist = max(1.0, -mvPos.z);
-    gl_PointSize = clamp(aSize * uPixelRatio * (340.0 / dist), 1.5, 68.0);
+    gl_PointSize = clamp(aSize * uPixelRatio * (270.0 / dist), 1.5, 34.0);
     gl_Position = projectionMatrix * mvPos;
   }
 `;
@@ -39,11 +39,14 @@ const SPARK_FRAG = /* glsl */ `
     if (vAlpha <= 0.004) discard;
     vec2 uv = gl_PointCoord - 0.5;
     float r = length(uv) * 2.0;
-    if (r > 1.0) discard;
-    float core = exp(-r * r * 9.0);
-    float halo = exp(-r * r * 2.6) * 0.65;
-    vec3 col = vColor * halo + mix(vColor, vec3(1.0, 0.98, 0.92), 0.72) * core * 1.6;
-    gl_FragColor = vec4(col * vAlpha, vAlpha * clamp(core + halo, 0.0, 1.0));
+    float edgeMask = 1.0 - smoothstep(0.62, 0.98, r);
+    if (edgeMask <= 0.002) discard;
+    float core = exp(-r * r * 14.0) * edgeMask;
+    float halo = exp(-r * r * 4.2) * 0.58 * edgeMask;
+    vec3 vivid = vColor * 1.45;
+    vec3 col = vivid * halo + mix(vivid, vec3(1.0, 0.96, 0.88), 0.36) * core * 1.15;
+    float outAlpha = vAlpha * edgeMask * clamp(core + halo, 0.0, 1.0);
+    gl_FragColor = vec4(col * vAlpha, outAlpha);
   }
 `;
 
@@ -57,7 +60,7 @@ const SMOKE_VERT = /* glsl */ `
     vAlpha = aAlpha;
     vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
     float dist = max(1.5, -mvPos.z);
-    gl_PointSize = clamp(aSize * uPixelRatio * (260.0 / dist), 2.0, 180.0);
+    gl_PointSize = clamp(aSize * uPixelRatio * (230.0 / dist), 2.0, 120.0);
     gl_Position = projectionMatrix * mvPos;
   }
 `;
@@ -71,11 +74,12 @@ const SMOKE_FRAG = /* glsl */ `
     if (vAlpha <= 0.003) discard;
     vec2 uv = gl_PointCoord - 0.5;
     float r = length(uv) * 2.0;
-    if (r > 1.0) discard;
-    float puff = pow(max(0.0, 1.0 - r), 1.85);
-    vec3 baseSmoke = vec3(0.14, 0.16, 0.21);
-    vec3 col = mix(baseSmoke, uFlashColor * 0.92, clamp(uFlashStrength * 0.75, 0.0, 0.85));
-    gl_FragColor = vec4(col, puff * vAlpha);
+    float edgeMask = 1.0 - smoothstep(0.45, 0.96, r);
+    if (edgeMask <= 0.002) discard;
+    float puff = pow(max(0.0, 1.0 - r), 2.2) * edgeMask;
+    vec3 baseSmoke = vec3(0.09, 0.11, 0.16);
+    vec3 col = mix(baseSmoke, uFlashColor * 0.65, clamp(uFlashStrength * 0.6, 0.0, 0.7));
+    gl_FragColor = vec4(col, puff * vAlpha * 0.78);
   }
 `;
 
@@ -143,6 +147,7 @@ export class PyroParticleSystem {
     this.sparkGeo.setAttribute('aColor', new THREE.BufferAttribute(this.sCol, 3));
     this.sparkGeo.setAttribute('aSize', new THREE.BufferAttribute(this.sSize, 1));
     this.sparkGeo.setAttribute('aAlpha', new THREE.BufferAttribute(this.sAlpha, 1));
+    this.sparkGeo.setDrawRange(0, 0);
 
     this.sparkMat = new THREE.ShaderMaterial({
       vertexShader: SPARK_VERT,
@@ -172,6 +177,7 @@ export class PyroParticleSystem {
     this.smokeGeo.setAttribute('position', new THREE.BufferAttribute(this.mPos, 3));
     this.smokeGeo.setAttribute('aSize', new THREE.BufferAttribute(this.mSize, 1));
     this.smokeGeo.setAttribute('aAlpha', new THREE.BufferAttribute(this.mAlpha, 1));
+    this.smokeGeo.setDrawRange(0, 0);
 
     this.smokeMat = new THREE.ShaderMaterial({
       vertexShader: SMOKE_VERT,
@@ -258,8 +264,11 @@ export class PyroParticleSystem {
     this.smokeMat.uniforms.uFlashStrength.value = ambientFlashStrength;
 
     let aliveSparks = 0;
+    let maxAliveSpark = -1;
+    let dirtySparks = false;
     for (let i = 0; i < this.maxSparks; i++) {
       if (this.sAlive[i] === 0) continue;
+      dirtySparks = true;
       const age = this.sAge[i] + stepDt;
       const life = this.sLife[i];
       if (age >= life) {
@@ -268,6 +277,7 @@ export class PyroParticleSystem {
         continue;
       }
       aliveSparks++;
+      maxAliveSpark = i;
       this.sAge[i] = age;
       const t = age / life;
       const i3 = i * 3;
@@ -304,14 +314,20 @@ export class PyroParticleSystem {
       this.sCol[i3 + 2] = this.sBaseCol[i3 + 2] * (1 - cool * 0.72);
     }
     this.activeSparks = aliveSparks;
+    this.sparkGeo.setDrawRange(0, maxAliveSpark + 1);
 
-    (this.sparkGeo.attributes.position as THREE.BufferAttribute).needsUpdate = true;
-    (this.sparkGeo.attributes.aColor as THREE.BufferAttribute).needsUpdate = true;
-    (this.sparkGeo.attributes.aSize as THREE.BufferAttribute).needsUpdate = true;
-    (this.sparkGeo.attributes.aAlpha as THREE.BufferAttribute).needsUpdate = true;
+    if (dirtySparks) {
+      (this.sparkGeo.attributes.position as THREE.BufferAttribute).needsUpdate = true;
+      (this.sparkGeo.attributes.aColor as THREE.BufferAttribute).needsUpdate = true;
+      (this.sparkGeo.attributes.aSize as THREE.BufferAttribute).needsUpdate = true;
+      (this.sparkGeo.attributes.aAlpha as THREE.BufferAttribute).needsUpdate = true;
+    }
 
+    let maxAliveSmoke = -1;
+    let dirtySmoke = false;
     for (let i = 0; i < this.maxSmoke; i++) {
       if (this.mAlive[i] === 0) continue;
+      dirtySmoke = true;
       const age = this.mAge[i] + stepDt;
       const life = this.mLife[i];
       if (age >= life) {
@@ -319,6 +335,7 @@ export class PyroParticleSystem {
         this.mAlpha[i] = 0;
         continue;
       }
+      maxAliveSmoke = i;
       this.mAge[i] = age;
       const t = age / life;
       const i3 = i * 3;
@@ -331,10 +348,13 @@ export class PyroParticleSystem {
       const fadeIn = Math.min(1, t / 0.12);
       this.mAlpha[i] = this.mBaseOpacity[i] * fadeIn * Math.pow(1 - t, 1.45);
     }
+    this.smokeGeo.setDrawRange(0, maxAliveSmoke + 1);
 
-    (this.smokeGeo.attributes.position as THREE.BufferAttribute).needsUpdate = true;
-    (this.smokeGeo.attributes.aSize as THREE.BufferAttribute).needsUpdate = true;
-    (this.smokeGeo.attributes.aAlpha as THREE.BufferAttribute).needsUpdate = true;
+    if (dirtySmoke) {
+      (this.smokeGeo.attributes.position as THREE.BufferAttribute).needsUpdate = true;
+      (this.smokeGeo.attributes.aSize as THREE.BufferAttribute).needsUpdate = true;
+      (this.smokeGeo.attributes.aAlpha as THREE.BufferAttribute).needsUpdate = true;
+    }
   }
 
   getActiveSparkCount(): number {
@@ -349,6 +369,8 @@ export class PyroParticleSystem {
     this.activeSparks = 0;
     this.sparkCursor = 0;
     this.smokeCursor = 0;
+    this.sparkGeo.setDrawRange(0, 0);
+    this.smokeGeo.setDrawRange(0, 0);
     (this.sparkGeo.attributes.aAlpha as THREE.BufferAttribute).needsUpdate = true;
     (this.smokeGeo.attributes.aAlpha as THREE.BufferAttribute).needsUpdate = true;
   }

@@ -121,7 +121,7 @@ export function createFireworkProp(fw: PlacedFirework): FireworkPropVisual {
       const tubeGeo = new THREE.CylinderGeometry(0.115, 0.125, 0.78, 16);
       const tubeMat = new THREE.MeshStandardMaterial({
         color: 0xffffff,
-        map: labelTex('MORTAR', '#232836', accentCss) ?? undefined,
+        ...(() => { const t = labelTex('MORTAR', '#232836', accentCss); return t ? { map: t } : {}; })(),
         roughness: 0.68,
       });
       if (!tubeMat.map) tubeMat.color.setHex(0x2f3a4f);
@@ -166,7 +166,7 @@ export function createFireworkProp(fw: PlacedFirework): FireworkPropVisual {
       const boxGeo = new THREE.BoxGeometry(0.72, 0.44, 0.72);
       const boxMat = new THREE.MeshStandardMaterial({
         color: 0xffffff,
-        map: labelTex('16-SHOT', '#2b1f1c', accentCss) ?? undefined,
+        ...(() => { const t = labelTex('16-SHOT', '#2b1f1c', accentCss); return t ? { map: t } : {}; })(),
         roughness: 0.78,
       });
       if (!boxMat.map) boxMat.color.setHex(0x8a4228);
@@ -225,7 +225,7 @@ export function createFireworkProp(fw: PlacedFirework): FireworkPropVisual {
       const bodyGeo = new THREE.CylinderGeometry(0.078, 0.078, 0.44, 14);
       const bodyMat = new THREE.MeshStandardMaterial({
         color: 0xffffff,
-        map: labelTex('ROCKET', '#3a1a1d', accentCss) ?? undefined,
+        ...(() => { const t = labelTex('ROCKET', '#3a1a1d', accentCss); return t ? { map: t } : {}; })(),
         roughness: 0.62,
       });
       if (!bodyMat.map) bodyMat.color.setHex(0xbf323b);
@@ -265,7 +265,7 @@ export function createFireworkProp(fw: PlacedFirework): FireworkPropVisual {
       const coneGeo = new THREE.ConeGeometry(0.22, 0.56, 18);
       const coneMat = new THREE.MeshStandardMaterial({
         color: 0xffffff,
-        map: labelTex('CONE', '#2e2414', accentCss) ?? undefined,
+        ...(() => { const t = labelTex('CONE', '#2e2414', accentCss); return t ? { map: t } : {}; })(),
         roughness: 0.65,
       });
       if (!coneMat.map) coneMat.color.setHex(0xd49c3a);
@@ -308,7 +308,7 @@ export function createFireworkProp(fw: PlacedFirework): FireworkPropVisual {
       const tubeGeo = new THREE.CylinderGeometry(0.052, 0.052, 0.92, 12);
       const tubeMat = new THREE.MeshStandardMaterial({
         color: 0xffffff,
-        map: labelTex('CANDLE', '#1a2740', accentCss) ?? undefined,
+        ...(() => { const t = labelTex('CANDLE', '#1a2740', accentCss); return t ? { map: t } : {}; })(),
         roughness: 0.62,
       });
       if (!tubeMat.map) tubeMat.color.setHex(0x2c68b8);
@@ -342,7 +342,7 @@ export function createFireworkProp(fw: PlacedFirework): FireworkPropVisual {
       const discGeo = new THREE.CylinderGeometry(0.24, 0.24, 0.075, 20);
       const discMat = new THREE.MeshStandardMaterial({
         color: 0xffffff,
-        map: labelTex('SPIN', '#163022', accentCss) ?? undefined,
+        ...(() => { const t = labelTex('SPIN', '#163022', accentCss); return t ? { map: t } : {}; })(),
         roughness: 0.6,
       });
       if (!discMat.map) discMat.color.setHex(0x28b86d);
@@ -405,7 +405,7 @@ export function createFireworkProp(fw: PlacedFirework): FireworkPropVisual {
       const boxGeo = new THREE.BoxGeometry(0.46, 0.26, 0.46);
       const boxMat = new THREE.MeshStandardMaterial({
         color: 0xffffff,
-        map: labelTex('SATURN', '#1e2738', accentCss) ?? undefined,
+        ...(() => { const t = labelTex('SATURN', '#1e2738', accentCss); return t ? { map: t } : {}; })(),
         roughness: 0.65,
       });
       if (!boxMat.map) boxMat.color.setHex(0x415678);
@@ -450,7 +450,7 @@ export function createFireworkProp(fw: PlacedFirework): FireworkPropVisual {
       const potGeo = new THREE.CylinderGeometry(0.23, 0.19, 0.36, 18);
       const potMat = new THREE.MeshStandardMaterial({
         color: 0xffffff,
-        map: labelTex('MINE', '#362111', accentCss) ?? undefined,
+        ...(() => { const t = labelTex('MINE', '#362111', accentCss); return t ? { map: t } : {}; })(),
         roughness: 0.65,
       });
       if (!potMat.map) potMat.color.setHex(0x8e5222);

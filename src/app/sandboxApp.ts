@@ -64,6 +64,9 @@ export interface PyrobayDebugHandle {
   fireAll: () => number;
   reArmAll: () => void;
   setCameraMode: (mode: CameraMode) => void;
+  setPaused: (paused: boolean) => void;
+  stepSim: (seconds: number) => void;
+  renderFrame: () => void;
 }
 
 declare global {
@@ -122,6 +125,7 @@ export class PyroBaySandboxApp {
   private elapsedSec = 0;
   private lastSizzleAt = 0;
   private statusAccum = 0;
+  private paused = false;
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
@@ -148,9 +152,9 @@ export class PyroBaySandboxApp {
     this.composer.addPass(new RenderPass(this.scene, this.camera));
     this.bloomPass = new UnrealBloomPass(
       new THREE.Vector2(Math.max(128, Math.floor(width / 2)), Math.max(128, Math.floor(height / 2))),
-      0.85,
-      0.45,
-      0.74,
+      0.56,
+      0.34,
+      0.86,
     );
     this.composer.addPass(this.bloomPass);
     this.composer.addPass(new OutputPass());
@@ -299,7 +303,7 @@ export class PyroBaySandboxApp {
     this.graphicsQuality = quality;
     this.hud.setGraphicsQuality(quality);
     this.water.setQuality(quality);
-    this.bloomPass.strength = quality === 'high' ? 0.85 : 0.42;
+    this.bloomPass.strength = quality === 'high' ? 0.56 : 0.3;
     const dpr = quality === 'high' ? Math.min(window.devicePixelRatio || 1, 2) : Math.min(window.devicePixelRatio || 1, 1.35);
     this.renderer.setPixelRatio(dpr);
     this.composer.setPixelRatio(dpr);
@@ -792,9 +796,14 @@ export class PyroBaySandboxApp {
     this.rafId = requestAnimationFrame(this.loop);
     const rawDt = (nowMs - this.lastFrameMs) / 1000;
     this.lastFrameMs = nowMs;
+    if (this.paused) return;
     const dt = clampSimDt(rawDt);
-    this.elapsedSec += dt;
+    this.tickSimulation(dt);
+    this.renderFrame();
+  };
 
+  private tickSimulation(dt: number): void {
+    this.elapsedSec += dt;
     this.controls.update(dt);
     this.env.update(this.elapsedSec);
 
@@ -863,7 +872,9 @@ export class PyroBaySandboxApp {
       this.statusAccum = 0;
       this.refreshCounts();
     }
+  }
 
+  private renderFrame(): void {
     // Planar water reflection pass -> main composer + selective bloom
     this.water.renderReflection(this.renderer, this.scene, this.camera, this.elapsedSec);
     if (this.graphicsQuality === 'high' || this.bloomPass.strength > 0.1) {
@@ -871,7 +882,7 @@ export class PyroBaySandboxApp {
     } else {
       this.renderer.render(this.scene, this.camera);
     }
-  };
+  }
 
   private registerDebugHandle(): void {
     window.__pyrobay = {
@@ -916,6 +927,21 @@ export class PyroBaySandboxApp {
         this.controls.setMode(mode);
         this.hud.setCameraMode(mode);
       },
+      setPaused: (paused) => {
+        this.paused = paused;
+        this.lastFrameMs = performance.now();
+      },
+      stepSim: (seconds) => {
+        let remaining = Math.max(0, seconds);
+        while (remaining > 1e-6) {
+          const step = Math.min(0.04, remaining);
+          this.tickSimulation(step);
+          remaining -= step;
+        }
+        this.refreshCounts();
+        this.renderFrame();
+      },
+      renderFrame: () => this.renderFrame(),
     };
   }
 
