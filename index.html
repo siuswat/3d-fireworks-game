@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="description" content="PyroBay 3D — Set up ground-placed fireworks on a lakeside pier, chain visco fuses, and fire realistic 3D shows on iPad Air and desktop." />
+    <meta name="theme-color" content="#070b14" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="PyroBay 3D" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+    <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
+    <title>PyroBay 3D — Lakeside Fireworks Sandbox</title>
+  </head>
+  <body>
+    <main class="app-shell">
+      <h1 class="sr-only">PyroBay 3D — Ground-Placed Fireworks Sandbox</h1>
+      <canvas id="pyrobay-canvas" class="interactive-stage" aria-label="3D lakeside fireworks stage"></canvas>
+
+      <!-- Floating Top Corner Pills (leaves top-center sky wide open) -->
+      <header class="hud-top" aria-label="Primary controls">
+        <div class="hud-pill hud-top-left" role="toolbar" aria-label="Camera and shows">
+          <button type="button" id="btn-view-cycle" class="icon-btn" title="Switch camera view" aria-label="Switch camera view: Orbit">
+            <span data-icon="view"></span>
+            <span class="btn-label" id="view-label">Orbit</span>
+          </button>
+          <button type="button" id="btn-shows" class="icon-btn" popovertarget="shows-popover" title="Show presets" aria-label="Show presets">
+            <span data-icon="shows"></span>
+            <span class="btn-label">Shows</span>
+          </button>
+        </div>
+
+        <div class="hud-pill hud-top-right" role="toolbar" aria-label="Firing and settings">
+          <button type="button" id="btn-rearm-pill" class="icon-btn accent-btn" hidden title="Re-arm spent fireworks" aria-label="Re-arm fireworks">
+            <span data-icon="rearm"></span>
+            <span class="btn-label">Re-Arm</span>
+          </button>
+          <button type="button" id="btn-detonator" class="icon-btn" popovertarget="detonator-popover" title="Remote firing box" aria-label="Remote firing box">
+            <span data-icon="detonator"></span>
+            <span class="btn-label">Fire Box</span>
+          </button>
+          <button type="button" id="btn-audio" class="icon-btn icon-only" title="Toggle sound" aria-label="Mute or unmute sound">
+            <span data-icon="audioOn" id="audio-icon"></span>
+          </button>
+          <button type="button" id="btn-settings" class="icon-btn icon-only" popovertarget="settings-popover" title="Settings" aria-label="Settings">
+            <span data-icon="settings"></span>
+          </button>
+          <button type="button" id="btn-hide-hud" class="icon-btn icon-only" title="Hide HUD for cinema view" aria-label="Hide HUD">
+            <span data-icon="eyeOff"></span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Subtle 1-tap restore button shown only in Cinema Mode -->
+      <button type="button" id="btn-restore-hud" class="hud-restore-btn" hidden aria-label="Show HUD">
+        <span data-icon="eye"></span>
+        <span>HUD</span>
+      </button>
+
+      <!-- Dismissible starter tip -->
+      <div id="starter-hint" class="starter-hint" role="status">
+        <span>Tap <strong>Light</strong>, then tap the fountain — or place fireworks below</span>
+        <button type="button" id="btn-dismiss-hint" class="hint-close" aria-label="Dismiss tip">&times;</button>
+      </div>
+
+      <!-- Compact toast for brief feedback -->
+      <div id="hud-toast" class="hud-toast" role="status" aria-live="polite" hidden></div>
+
+      <!-- First-Person overlays -->
+      <div id="fp-reticle" class="fp-reticle" hidden aria-hidden="true"></div>
+      <div id="fp-joystick" class="fp-joystick" hidden aria-label="Walk joystick">
+        <div id="fp-joystick-knob" class="fp-joystick-knob"></div>
+      </div>
+      <button type="button" id="btn-fp-action" class="fp-action-btn" hidden aria-label="Use active tool at reticle">
+        <span id="fp-action-label">Light</span>
+      </button>
+
+      <!-- Floating Contextual Options Strip (Tilt / Palette / Shell / Fuse Speed) -->
+      <div id="context-strip" class="context-strip" hidden role="toolbar" aria-label="Tool options">
+        <label id="ctx-shape-wrap" class="ctx-field">
+          <span class="ctx-label">Shell</span>
+          <select id="ctx-shape" aria-label="Mortar burst shape"></select>
+        </label>
+        <label id="ctx-palette-wrap" class="ctx-field">
+          <span class="ctx-label">Color</span>
+          <select id="ctx-palette" aria-label="Firework color palette"></select>
+        </label>
+        <div id="ctx-tilt-wrap" class="ctx-field">
+          <span class="ctx-label">Tilt</span>
+          <div id="ctx-tilt-group" class="segmented" role="group" aria-label="Launch tilt angle"></div>
+        </div>
+        <div id="ctx-fuse-wrap" class="ctx-field" hidden>
+          <span class="ctx-label">Fuse</span>
+          <div id="ctx-fuse-speed" class="segmented" role="group" aria-label="Fuse burn speed"></div>
+          <button type="button" id="btn-fuse-cancel" class="chip-btn" hidden>End Line</button>
+        </div>
+      </div>
+
+      <!-- Single-Row Bottom Dock: Scrollable 11-firework tray + Pinned Action Tools -->
+      <nav class="hud-dock" aria-label="Fireworks and tools">
+        <div id="firework-tray" class="dock-tray" role="toolbar" aria-label="11 ground fireworks"></div>
+        <div class="dock-divider" aria-hidden="true"></div>
+        <div class="dock-pinned" role="toolbar" aria-label="Ignition and editing tools">
+          <button type="button" id="tool-fuse" class="dock-btn tool-btn" data-tool="fuse" aria-label="Connecting fuse line">
+            <span data-icon="fuse"></span>
+            <span>Fuse</span>
+          </button>
+          <button type="button" id="tool-light" class="dock-btn tool-btn light-btn" data-tool="light" aria-label="Lighter torch">
+            <span data-icon="light"></span>
+            <span>Light</span>
+          </button>
+          <button type="button" id="tool-edit" class="dock-btn tool-btn" data-tool="edit" aria-label="Edit placed firework">
+            <span data-icon="edit"></span>
+            <span>Edit</span>
+          </button>
+        </div>
+      </nav>
+
+      <!-- Native Popover: Shows & Local Save/Load -->
+      <div id="shows-popover" class="hud-popover" popover aria-label="Show presets">
+        <h2 class="popover-title">Shows</h2>
+        <div id="preset-list" class="popover-list"></div>
+        <div class="popover-sep"></div>
+        <div class="popover-row">
+          <button type="button" id="btn-save-local" class="panel-btn">Save My Setup</button>
+          <button type="button" id="btn-load-local" class="panel-btn">Load Saved</button>
+        </div>
+      </div>
+
+      <!-- Native Popover: Remote Firing Box / Detonator -->
+      <div id="detonator-popover" class="hud-popover" popover aria-label="Remote firing box">
+        <h2 class="popover-title">Remote Firing Box</h2>
+        <p id="detonator-count" class="popover-meta">3 armed</p>
+        <div class="popover-list">
+          <button type="button" id="btn-fire-all" class="panel-btn primary-btn">Fire All (Finale)</button>
+          <button type="button" id="btn-fire-wave" class="panel-btn">Fire Wave (L → R)</button>
+          <button type="button" id="btn-rearm" class="panel-btn">Re-Arm All</button>
+          <div class="popover-row">
+            <button type="button" id="btn-clear-spent" class="panel-btn">Clear Spent</button>
+            <button type="button" id="btn-clear-all" class="panel-btn danger-btn">Clear All</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Native Popover: Settings -->
+      <div id="settings-popover" class="hud-popover" popover aria-label="Environment and graphics settings">
+        <h2 class="popover-title">Scene Settings</h2>
+        <div class="popover-section">
+          <span class="field-caption">Sky Mood</span>
+          <div id="sky-mood-group" class="segmented full-width" role="group" aria-label="Sky mood">
+            <button type="button" class="chip-btn" data-mood="midnight">Midnight</button>
+            <button type="button" class="chip-btn" data-mood="twilight">Twilight</button>
+            <button type="button" class="chip-btn" data-mood="mist">Mist</button>
+          </div>
+        </div>
+        <div class="popover-section">
+          <span class="field-caption">Graphics</span>
+          <div id="graphics-group" class="segmented full-width" role="group" aria-label="Graphics quality">
+            <button type="button" class="chip-btn" data-quality="high">High</button>
+            <button type="button" class="chip-btn" data-quality="balanced">Balanced</button>
+          </div>
+        </div>
+        <label class="popover-section">
+          <span class="field-caption">Master Volume</span>
+          <input id="volume-slider" type="range" min="0" max="100" value="85" />
+        </label>
+        <div class="popover-sep"></div>
+        <button type="button" id="btn-open-help" class="panel-btn">Controls &amp; Tips</button>
+      </div>
+
+      <!-- Native Non-Modal Popover: Selected Firework Inspector -->
+      <div id="inspector-popover" class="hud-popover" popover="auto" aria-label="Inspect firework">
+        <div class="inspector-head">
+          <h2 id="inspector-title" class="popover-title">Mortar Tube</h2>
+          <button type="button" id="btn-inspector-close" class="hint-close" popovertarget="inspector-popover" popovertargetaction="hide" aria-label="Close inspector">&times;</button>
+        </div>
+        <label id="insp-shape-wrap" class="popover-section">
+          <span class="field-caption">Burst Shape</span>
+          <select id="insp-shape"></select>
+        </label>
+        <label id="insp-palette-wrap" class="popover-section">
+          <span class="field-caption">Color Palette</span>
+          <select id="insp-palette"></select>
+        </label>
+        <label id="insp-tilt-wrap" class="popover-section">
+          <span class="field-caption">Tilt Angle: <strong id="insp-tilt-val">0°</strong></span>
+          <input id="insp-tilt" type="range" min="-35" max="35" step="5" value="0" />
+        </label>
+        <label class="popover-section">
+          <span class="field-caption">Rotation (Yaw): <strong id="insp-yaw-val">0°</strong></span>
+          <input id="insp-yaw" type="range" min="0" max="355" step="5" value="0" />
+        </label>
+        <div class="popover-sep"></div>
+        <div class="popover-row">
+          <button type="button" id="btn-insp-light" class="panel-btn primary-btn">Light This</button>
+          <button type="button" id="btn-insp-delete" class="panel-btn danger-btn">Remove</button>
+        </div>
+      </div>
+
+      <!-- Native Modal Dialog: Controls & Help -->
+      <dialog id="help-dialog" class="help-dialog" closedby="any" aria-labelledby="help-title">
+        <form method="dialog" class="help-content">
+          <h1 id="help-title" class="dialog-title">PyroBay 3D Controls</h1>
+          <ul class="help-list">
+            <li><strong>Place:</strong> Pick any of the 11 fireworks in the bottom tray, then tap the grass, gravel pad, or wooden pier.</li>
+            <li><strong>Chain Fuses:</strong> Select <strong>Fuse</strong>, then tap between fireworks (or ground points) to link them together.</li>
+            <li><strong>Light:</strong> Select <strong>Light</strong> and tap a firework or fuse end — or open <strong>Fire Box</strong> for simultaneous or wave finales.</li>
+            <li><strong>Re-Arm:</strong> Reset spent tubes and burnt fuses back to armed so you can replay your setup endlessly.</li>
+            <li><strong>Camera:</strong> In <em>Orbit</em>, drag to orbit, pinch to zoom, two-finger drag to pan. Switch to <em>First-Person</em> to walk around and look straight up.</li>
+            <li><strong>Add to iPad Home Screen:</strong> In Safari, tap Share → Add to Home Screen for full-screen app play.</li>
+          </ul>
+          <div class="dialog-actions">
+            <button type="submit" value="close" class="panel-btn primary-btn" autofocus>Back to Lake</button>
+          </div>
+        </form>
+      </dialog>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
