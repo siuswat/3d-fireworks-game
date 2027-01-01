@@ -209,7 +209,7 @@ def run_hud_geometry_checks(page, vp_h: int, label: str) -> None:
             return r.width >= 44 && r.height >= 44 && r.right <= window.innerWidth + 1;
           });
           const smallBtns = [];
-          document.querySelectorAll('header button, nav button').forEach((b) => {
+          document.querySelectorAll('button').forEach((b) => {
             const r = b.getBoundingClientRect();
             if (r.width > 0 && r.height > 0 && (r.width < 44 || r.height < 44)) {
               smallBtns.push({ id: b.id || b.dataset.fwKind, w: Math.round(r.width), h: Math.round(r.height) });

@@ -14,6 +14,7 @@ export class PyroAudioEngine {
   private muted = false;
   private volume = 0.85;
   private activeVoices = 0;
+  private readonly activeSources = new Set<AudioScheduledSourceNode>();
 
   unlock(): void {
     if (typeof window === 'undefined') return;
@@ -38,7 +39,7 @@ export class PyroAudioEngine {
       this.whiteNoise = this.buildNoiseBuffer(2.0, false);
       this.pinkNoise = this.buildNoiseBuffer(2.0, true);
     }
-    if (this.ctx.state === 'suspended') {
+    if (this.ctx.state !== 'running') {
       void this.ctx.resume();
     }
   }
@@ -212,6 +213,10 @@ export class PyroAudioEngine {
 
     osc.connect(g);
     g.connect(dest);
+    this.activeSources.add(osc);
+    osc.onended = () => {
+      this.activeSources.delete(osc);
+    };
     osc.start(startTime);
     osc.stop(startTime + dur + 0.02);
   }
@@ -251,11 +256,29 @@ export class PyroAudioEngine {
     src.connect(filter);
     filter.connect(g);
     g.connect(dest);
+    this.activeSources.add(src);
+    src.onended = () => {
+      this.activeSources.delete(src);
+    };
     src.start(startTime);
     src.stop(startTime + dur + 0.02);
   }
 
+  stopAll(): void {
+    for (const src of this.activeSources) {
+      try {
+        src.stop();
+        src.disconnect();
+      } catch {
+        // Ignore already-stopped nodes
+      }
+    }
+    this.activeSources.clear();
+    this.activeVoices = 0;
+  }
+
   dispose(): void {
+    this.stopAll();
     if (this.ctx) {
       void this.ctx.close();
       this.ctx = null;

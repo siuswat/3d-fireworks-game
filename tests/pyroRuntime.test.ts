@@ -102,4 +102,32 @@ describe('PyroRuntime', () => {
     expect(spentIds).toEqual([]);
     particles.dispose();
   });
+
+  it('rotates firecracker pop positions by yawDeg so effects stay aligned with rotated props', () => {
+    const particles = new PyroParticleSystem(1000, 30);
+    const snapPositions: Array<{ x: number; z: number }> = [];
+    const runtime = new PyroRuntime(particles, {
+      onSound: (e) => {
+        if (e.kind === 'firecrackerSnap') snapPositions.push({ x: e.pos.x, z: e.pos.z });
+      },
+      onFlashLight: () => {},
+      onSustainedLight: () => {},
+      onClearLight: () => {},
+      onFireworkSpent: () => {},
+      onPropSpinUpdate: () => {},
+      onFirecrackerProgress: () => {},
+    });
+
+    // At yawDeg = 90, local +X rotates to world -Z, so Z span must exceed X span significantly
+    runtime.triggerFirework(
+      { id: 'fc-90', kind: 'firecracker', x: 0, y: 0, z: 0, yawDeg: 90, tiltDeg: 0, palette: 'crimson' },
+      { x: 0, y: 0.06, z: 0 },
+    );
+    for (let i = 0; i < 120; i++) runtime.update(0.04);
+    expect(snapPositions.length).toBeGreaterThan(10);
+    const xSpan = Math.max(...snapPositions.map((p) => p.x)) - Math.min(...snapPositions.map((p) => p.x));
+    const zSpan = Math.max(...snapPositions.map((p) => p.z)) - Math.min(...snapPositions.map((p) => p.z));
+    expect(zSpan).toBeGreaterThan(xSpan * 1.4);
+    particles.dispose();
+  });
 });

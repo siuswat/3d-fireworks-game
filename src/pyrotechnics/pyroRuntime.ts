@@ -702,7 +702,12 @@ export class PyroRuntime {
         const oz = Math.sin(em.age * 2.3) * wanderR;
         this.cb.onPropSpinUpdate(fw.id, em.spinAngle, { x: ox, z: oz });
 
-        const pos = { x: em.origin.x + ox, y: em.origin.y, z: em.origin.z + oz };
+        const yawRad = (fw.yawDeg * Math.PI) / 180;
+        const cosY = Math.cos(yawRad);
+        const sinY = Math.sin(yawRad);
+        const wx = ox * cosY + oz * sinY;
+        const wz = -ox * sinY + oz * cosY;
+        const pos = { x: em.origin.x + wx, y: em.origin.y, z: em.origin.z + wz };
         for (let j = 0; j < 2; j++) {
           const a = em.spinAngle + j * Math.PI;
           this.particles.emitSpark({
@@ -730,10 +735,15 @@ export class PyroRuntime {
           const idx = em.shotIndex++;
           const p = idx / Math.max(1, em.totalShots - 1);
           this.cb.onFirecrackerProgress(fw.id, p);
+          const lx = Math.sin(p * 10) * 0.35 + (p - 0.5) * 1.4;
+          const lz = Math.cos(p * 8) * 0.28;
+          const yawRad = (fw.yawDeg * Math.PI) / 180;
+          const cosY = Math.cos(yawRad);
+          const sinY = Math.sin(yawRad);
           const pos = {
-            x: em.origin.x + Math.sin(p * 10) * 0.35 + (p - 0.5) * 1.4,
+            x: em.origin.x + lx * cosY + lz * sinY,
             y: em.origin.y + 0.06,
-            z: em.origin.z + Math.cos(p * 8) * 0.28,
+            z: em.origin.z - lx * sinY + lz * cosY,
           };
           this.cb.onSound({ kind: 'firecrackerSnap', pos, gain: 0.72, pitch: 0.85 + Math.random() * 0.35 });
           this.cb.onFlashLight(pos, 0xffd288, 11.5, 13, 14);

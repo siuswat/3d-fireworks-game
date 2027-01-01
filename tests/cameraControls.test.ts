@@ -48,4 +48,57 @@ describe('cameraControls pure helpers', () => {
       expect(getSurfaceAt(tipPos.x, tipPos.z)).toBe('pier');
     }
   });
+
+  it('suppresses onTapCanvas when releasing the final finger of a 2-finger pinch gesture', async () => {
+    const THREE = await import('three');
+    const { HybridCameraController } = await import('../src/controls/cameraControls');
+
+    const listeners = new Map<string, Array<(e: unknown) => void>>();
+    const fakeCanvas = {
+      addEventListener: (t: string, fn: (e: unknown) => void) => {
+        const arr = listeners.get(t) ?? [];
+        arr.push(fn);
+        listeners.set(t, arr);
+      },
+      removeEventListener: () => {},
+    } as unknown as HTMLCanvasElement;
+
+    const prevWin = globalThis.window;
+    Object.defineProperty(globalThis, 'window', {
+      value: { addEventListener: () => {}, removeEventListener: () => {} },
+      configurable: true,
+    });
+
+    try {
+      const cam = new THREE.PerspectiveCamera(54, 1.4, 0.1, 200);
+      let taps = 0;
+      const ctrl = new HybridCameraController(cam, fakeCanvas, {
+        onTapCanvas: () => {
+          taps++;
+        },
+        onHoverCanvas: () => {},
+        onHoverLeave: () => {},
+      });
+
+      const emit = (type: string, ev: Record<string, unknown>) => {
+        for (const fn of listeners.get(type) ?? []) fn(ev);
+      };
+
+      // Touch finger 1 & finger 2 down, then release finger 2, then quickly release finger 1 at start pos
+      emit('pointerdown', { pointerId: 1, clientX: 200, clientY: 200, button: 0, pointerType: 'touch' });
+      emit('pointerdown', { pointerId: 2, clientX: 350, clientY: 200, button: 0, pointerType: 'touch' });
+      emit('pointerup', { pointerId: 2, clientX: 380, clientY: 200, button: 0, pointerType: 'touch' });
+      emit('pointerup', { pointerId: 1, clientX: 200, clientY: 200, button: 0, pointerType: 'touch' });
+
+      expect(taps).toBe(0);
+
+      // A subsequent normal 1-finger tap should still fire
+      emit('pointerdown', { pointerId: 3, clientX: 240, clientY: 260, button: 0, pointerType: 'touch' });
+      emit('pointerup', { pointerId: 3, clientX: 242, clientY: 261, button: 0, pointerType: 'touch' });
+      expect(taps).toBe(1);
+      ctrl.dispose();
+    } finally {
+      Object.defineProperty(globalThis, 'window', { value: prevWin, configurable: true });
+    }
+  });
 });

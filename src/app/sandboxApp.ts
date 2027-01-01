@@ -22,6 +22,7 @@ import { getCatalogItem } from '../sim/catalog';
 import { clampSimDt } from '../sim/ballistics';
 import { FuseSimulation } from '../sim/fuseGraph';
 import {
+  computeNextIdCounter,
   deserializePreset,
   getBuiltInPreset,
   serializePreset,
@@ -415,7 +416,7 @@ export class PyroBaySandboxApp {
         this.igniteById(fw.id, false);
         return;
       }
-      // Allow forgiving radius tap near a firework on touch screens
+      // Allow forgiving radius tap near a firework or fuse waypoint endpoint
       const ground = this.raycastGround(ndcX, ndcY);
       if (ground) {
         const nearest = this.findNearestFirework(ground, 1.35);
@@ -423,8 +424,18 @@ export class PyroBaySandboxApp {
           this.igniteById(nearest.id, false);
           return;
         }
+        const hitEnd = this.findNearestFuseEndpoint(ground, 1.1);
+        if (hitEnd && this.fuseSim.igniteSegmentEnd(hitEnd.segmentId, hitEnd.end)) {
+          this.hud.hideStarterHint();
+          this.playSpatialSound({ kind: 'ignite', pos: hitEnd.pos, gain: 0.72 });
+          this.lights.flash(hitEnd.pos, 0xffaa44, 6.0, 9, 8);
+          for (let i = 0; i < 6; i++) this.pyro.emitFuseSpark(hitEnd.pos);
+          this.hud.showToast('Fuse lit');
+          this.refreshCounts();
+          return;
+        }
       }
-      this.hud.showToast('Tap a firework to light its fuse');
+      this.hud.showToast('Tap a firework or fuse end to light');
       return;
     }
 
@@ -460,7 +471,7 @@ export class PyroBaySandboxApp {
       };
       this.segments.push(newSeg);
       this.rebuildFuseVisual(newSeg);
-      this.fuseSim.setLayout(this.fireworks, this.segments);
+      this.fuseSim.addSegment(newSeg);
       this.fuseChainFrom = targetRef;
       this.setSelected(fw?.id ?? null);
       this.playSpatialSound({
@@ -503,6 +514,27 @@ export class PyroBaySandboxApp {
     return best;
   }
 
+  private findNearestFuseEndpoint(
+    pos: Vec3,
+    maxDist: number,
+  ): { segmentId: string; end: 'a' | 'b'; pos: Vec3 } | null {
+    let best: { segmentId: string; end: 'a' | 'b'; pos: Vec3 } | null = null;
+    let bestDist = maxDist;
+    for (const seg of this.segments) {
+      for (const end of ['a', 'b'] as const) {
+        const ref = end === 'a' ? seg.a : seg.b;
+        const p = this.getNodeWorldPos(ref);
+        if (!p) continue;
+        const d = Math.hypot(p.x - pos.x, p.z - pos.z);
+        if (d < bestDist) {
+          bestDist = d;
+          best = { segmentId: seg.id, end, pos: p };
+        }
+      }
+    }
+    return best;
+  }
+
   placeAtWorld(kind: FireworkKind, x: number, z: number): boolean {
     if (!isPlaceableAt(x, z)) return false;
     const item = getCatalogItem(kind);
@@ -522,7 +554,7 @@ export class PyroBaySandboxApp {
     const visual = createFireworkProp(fw);
     this.propVisuals.set(fw.id, visual);
     this.propsGroup.add(visual.group);
-    this.fuseSim.setLayout(this.fireworks, this.segments);
+    this.fuseSim.addFirework(fw);
 
     const pulse = createPlacementPulse({ x, y, z });
     this.pulses.push(pulse);
@@ -578,8 +610,11 @@ export class PyroBaySandboxApp {
       this.propVisuals.delete(id);
     }
     if (this.selectedId === id) this.selectedId = null;
+    if (this.fuseChainFrom?.type === 'firework' && this.fuseChainFrom.id === id) {
+      this.fuseChainFrom = null;
+    }
+    this.fuseSim.removeFirework(id);
     this.rebuildAllFuseVisuals();
-    this.fuseSim.setLayout(this.fireworks, this.segments);
     this.refreshCounts();
   }
 
@@ -606,6 +641,10 @@ export class PyroBaySandboxApp {
     const b = this.getNodeWorldPos(seg.b);
     if (!a || !b) return;
     const vis = createFuseSegmentVisual(a, b);
+    const prog = this.fuseSim.getSegmentProgress(seg.id);
+    if (prog.fromA > 0 || prog.fromB > 0) {
+      vis.updateBurn(prog.fromA, prog.fromB);
+    }
     this.fuseVisuals.set(seg.id, vis);
     this.fusesGroup.add(vis.group);
   }
@@ -664,6 +703,7 @@ export class PyroBaySandboxApp {
   }
 
   reArmAll(): void {
+    this.audio.stopAll();
     this.pyro.reset();
     this.particles.clear();
     this.lights.resetAll();
@@ -690,6 +730,7 @@ export class PyroBaySandboxApp {
   }
 
   private clearAll(): void {
+    this.audio.stopAll();
     this.pyro.reset();
     this.particles.clear();
     this.lights.resetAll();
@@ -720,6 +761,10 @@ export class PyroBaySandboxApp {
       a: s.a.type === 'firework' ? { ...s.a } : { ...s.a, pos: { ...s.a.pos } },
       b: s.b.type === 'firework' ? { ...s.b } : { ...s.b, pos: { ...s.b.pos } },
     }));
+    this.nextIdCounter = Math.max(
+      this.nextIdCounter,
+      computeNextIdCounter(this.fireworks, this.segments),
+    );
     if (preset.fuseSpeed) {
       this.fuseSpeed = preset.fuseSpeed;
       this.hud.setFuseSpeed(this.fuseSpeed);
@@ -729,8 +774,8 @@ export class PyroBaySandboxApp {
       this.propVisuals.set(fw.id, vis);
       this.propsGroup.add(vis.group);
     }
-    this.rebuildAllFuseVisuals();
     this.fuseSim.setLayout(this.fireworks, this.segments);
+    this.rebuildAllFuseVisuals();
     this.hud.showToast(`Loaded ${preset.name}`);
     this.refreshCounts();
   }

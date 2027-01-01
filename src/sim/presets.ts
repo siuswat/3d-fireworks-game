@@ -156,6 +156,27 @@ export function serializePreset(preset: ShowPreset): string {
   return JSON.stringify(preset);
 }
 
+export function computeNextIdCounter(
+  fireworks: ReadonlyArray<PlacedFirework>,
+  segments: ReadonlyArray<FuseSegment>,
+): number {
+  let maxId = 0;
+  const bump = (id: string) => {
+    const m = id.match(/(\d+)$/);
+    if (m) {
+      const n = Number.parseInt(m[1], 10);
+      if (Number.isFinite(n) && n > maxId) maxId = n;
+    }
+  };
+  for (const fw of fireworks) bump(fw.id);
+  for (const seg of segments) {
+    bump(seg.id);
+    if (seg.a.type === 'waypoint') bump(seg.a.id);
+    if (seg.b.type === 'waypoint') bump(seg.b.id);
+  }
+  return maxId + 1;
+}
+
 function isFiniteNum(v: unknown): v is number {
   return typeof v === 'number' && Number.isFinite(v);
 }

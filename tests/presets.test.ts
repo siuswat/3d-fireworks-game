@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   BUILT_IN_PRESETS,
+  computeNextIdCounter,
   deserializePreset,
   getBuiltInPreset,
   serializePreset,
@@ -72,5 +73,14 @@ describe('show presets and serialization', () => {
     const sanitized = deserializePreset(dirty);
     expect(sanitized?.fireworks.map((f) => f.id)).toEqual(['ok']);
     expect(sanitized?.segments).toEqual([]);
+  });
+
+  it('computes nextIdCounter strictly past loaded numeric firework, segment, and waypoint IDs', () => {
+    const next = computeNextIdCounter(
+      [{ id: 'fw-12', kind: 'mortar', x: 0, y: 0, z: 0, yawDeg: 0, tiltDeg: 0, palette: 'crimson' }],
+      [{ id: 'seg-27', a: { type: 'firework', id: 'fw-12' }, b: { type: 'waypoint', id: 'wp-34', pos: { x: 1, y: 0, z: 1 } } }],
+    );
+    expect(next).toBe(35);
+    expect(computeNextIdCounter([], [])).toBe(1);
   });
 });

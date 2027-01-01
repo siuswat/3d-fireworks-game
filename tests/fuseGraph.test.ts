@@ -104,4 +104,50 @@ describe('FuseSimulation', () => {
     expect(sim.igniteFirework('left')).toBe(true);
     expect(advance(sim, 2.2, 'standard')).toEqual(['left']);
   });
+
+  it('preserves burning, spent, wave, and segment progress states on incremental add/remove edits', () => {
+    const sim = new FuseSimulation();
+    sim.setLayout([makeFw('a', 0), makeFw('b', 4)], [
+      { id: 'ab', a: { type: 'firework', id: 'a' }, b: { type: 'firework', id: 'b' } },
+    ]);
+    sim.igniteFirework('a');
+    advance(sim, 0.6, 'standard');
+    const progBefore = sim.getSegmentProgress('ab');
+    expect(sim.getFireworkState('a')).toBe('burning');
+    expect(progBefore.fromA).toBeGreaterThan(0);
+
+    // Add a new firework and segment mid-burn — 'a' must keep burning and 'ab' keeps its progress
+    sim.addFirework(makeFw('c', 8));
+    sim.addSegment({ id: 'bc', a: { type: 'firework', id: 'b' }, b: { type: 'firework', id: 'c' } });
+    expect(sim.getFireworkState('a')).toBe('burning');
+    expect(sim.getSegmentProgress('ab').fromA).toBeCloseTo(progBefore.fromA, 4);
+
+    // Removing an unrelated firework keeps 'a' burning and 'c' armed
+    sim.addFirework(makeFw('d', 12));
+    sim.markSpent('d');
+    sim.removeFirework('d');
+    expect(sim.getFireworkState('a')).toBe('burning');
+    expect(sim.getFireworkState('c')).toBe('armed');
+
+    // 'a' must still fire after remaining lead-in time
+    const triggers = advance(sim, 1.5, 'standard');
+    expect(triggers).toContain('a');
+  });
+
+  it('lights all sibling segments sharing a waypoint when igniteSegmentEnd targets that waypoint end', () => {
+    const sim = new FuseSimulation();
+    const wp = { type: 'waypoint' as const, id: 'wp-1', pos: { x: 2, y: 0, z: 0 } };
+    sim.setLayout(
+      [makeFw('a', 0), makeFw('b', 4)],
+      [
+        { id: 'seg-1', a: { type: 'firework', id: 'a' }, b: wp },
+        { id: 'seg-2', a: wp, b: { type: 'firework', id: 'b' } },
+      ],
+    );
+
+    expect(sim.igniteSegmentEnd('seg-1', 'b')).toBe(true);
+    const triggers = advance(sim, 3.0, 'standard');
+    expect(triggers).toContain('a');
+    expect(triggers).toContain('b');
+  });
 });

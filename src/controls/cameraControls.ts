@@ -82,6 +82,7 @@ export class HybridCameraController {
 
   // Multi-pointer tracking
   private pointers = new Map<number, PointerTrack>();
+  private gestureHadMultiTouch = false;
   private lastPinchDist = 0;
   private lastMidX = 0;
   private lastMidY = 0;
@@ -106,6 +107,7 @@ export class HybridCameraController {
   setMode(mode: CameraMode): void {
     this.mode = mode;
     this.pointers.clear();
+    this.gestureHadMultiTouch = false;
     this.lastPinchDist = 0;
 
     if (mode === 'orbit') {
@@ -158,6 +160,9 @@ export class HybridCameraController {
         button: e.button,
         pointerType: e.pointerType,
       });
+      if (this.pointers.size >= 2) {
+        this.gestureHadMultiTouch = true;
+      }
       if (this.pointers.size === 2) {
         const [p1, p2] = [...this.pointers.values()];
         this.lastPinchDist = Math.hypot(p2.x - p1.x, p2.y - p1.y);
@@ -217,10 +222,13 @@ export class HybridCameraController {
       if (!tracked) return;
       const travel = Math.hypot(e.clientX - tracked.startX, e.clientY - tracked.startY);
       const dur = performance.now() - tracked.startTime;
-      const wasSingle = this.pointers.size === 1 && tracked.button === 0;
+      const wasSingle = this.pointers.size === 1 && tracked.button === 0 && !this.gestureHadMultiTouch;
       this.pointers.delete(e.pointerId);
       if (this.pointers.size < 2) {
         this.lastPinchDist = 0;
+      }
+      if (this.pointers.size === 0) {
+        this.gestureHadMultiTouch = false;
       }
       if (wasSingle && isTapGesture(travel, dur)) {
         this.cb.onTapCanvas(e.clientX, e.clientY);
@@ -231,6 +239,9 @@ export class HybridCameraController {
       this.pointers.delete(e.pointerId);
       if (this.pointers.size < 2) {
         this.lastPinchDist = 0;
+      }
+      if (this.pointers.size === 0) {
+        this.gestureHadMultiTouch = false;
       }
     };
 

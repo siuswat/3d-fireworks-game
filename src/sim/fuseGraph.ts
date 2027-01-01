@@ -91,6 +91,53 @@ export class FuseSimulation {
     return { x: fw.x, y: fw.y + 0.08, z: fw.z };
   }
 
+  addFirework(fw: PlacedFirework): void {
+    this.fireworks.set(fw.id, { ...fw });
+    if (!this.states.has(fw.id)) {
+      this.states.set(fw.id, 'armed');
+    }
+  }
+
+  removeFirework(id: string): void {
+    this.fireworks.delete(id);
+    this.states.delete(id);
+    this.leadInRemaining.delete(id);
+    this.waveQueue = this.waveQueue.filter((e) => e.id !== id);
+    for (const [segId, rt] of [...this.segments.entries()]) {
+      if (
+        (rt.segment.a.type === 'firework' && rt.segment.a.id === id) ||
+        (rt.segment.b.type === 'firework' && rt.segment.b.id === id)
+      ) {
+        this.segments.delete(segId);
+      }
+    }
+  }
+
+  addSegment(seg: FuseSegment): void {
+    const posA = this.resolveNodePos(seg.a);
+    const posB = this.resolveNodePos(seg.b);
+    if (!posA || !posB) return;
+    const lengthM = Math.max(0.25, Math.hypot(posB.x - posA.x, posB.y - posA.y, posB.z - posA.z));
+    this.segments.set(seg.id, {
+      segment: seg,
+      posA,
+      posB,
+      lengthM,
+      burnA: false,
+      burnB: false,
+      progressA: 0,
+      progressB: 0,
+      reachedA: false,
+      reachedB: false,
+    });
+  }
+
+  getSegmentProgress(segmentId: string): { fromA: number; fromB: number } {
+    const rt = this.segments.get(segmentId);
+    if (!rt) return { fromA: 0, fromB: 0 };
+    return { fromA: rt.progressA, fromB: rt.progressB };
+  }
+
   getFireworkState(id: string): FireworkState {
     return this.states.get(id) ?? 'armed';
   }
@@ -120,15 +167,21 @@ export class FuseSimulation {
   igniteSegmentEnd(segmentId: string, fromEnd: 'a' | 'b'): boolean {
     const rt = this.segments.get(segmentId);
     if (!rt) return false;
+    const ref = fromEnd === 'a' ? rt.segment.a : rt.segment.b;
+    const alreadyLit = fromEnd === 'a' ? rt.burnA : rt.burnB;
+    if (alreadyLit || rt.progressA + rt.progressB >= 1) return false;
     if (fromEnd === 'a') {
-      if (rt.burnA || rt.progressA >= 1) return false;
       rt.burnA = true;
       rt.reachedA = true;
-      return true;
+    } else {
+      rt.burnB = true;
+      rt.reachedB = true;
     }
-    if (rt.burnB || rt.progressB >= 1) return false;
-    rt.burnB = true;
-    rt.reachedB = true;
+    const key = refKey(ref);
+    if (ref.type === 'waypoint') {
+      this.waypointLit.add(key);
+    }
+    this.igniteAdjacentSegments(key);
     return true;
   }
 
