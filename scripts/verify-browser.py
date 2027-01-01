@@ -238,6 +238,9 @@ def run_interactive_flows(page, shot_dir: str) -> None:
     summary = page.evaluate("() => window.__pyrobay.getSummary()")
     assert_true(summary["fireworks"] == 3 and summary["segments"] == 2 and summary["armed"] == 3,
                 f"Welcome Trio loaded ({summary})")
+    spec = summary.get("spectators", {})
+    assert_true(spec.get("adults", 0) >= 15 and spec.get("kids", 0) >= 10,
+                f"Lakeside spectators present ({spec})")
 
     take_paused_shot(page, os.path.join(shot_dir, "ipad-landscape-landing.png"), "landscape landing")
 

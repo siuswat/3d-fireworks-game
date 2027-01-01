@@ -29,6 +29,7 @@ import {
 } from '../sim/presets';
 import { getSurfaceHeight, isPlaceableAt } from '../sim/terrain';
 import { LakesideEnvironment } from '../scene/environment';
+import { LakesideSpectators, type SpectatorStats } from '../scene/spectators';
 import { LakeWater } from '../scene/waterReflection';
 import { DynamicLightPool } from '../scene/lightPool';
 import {
@@ -56,6 +57,7 @@ export interface PyrobayDebugHandle {
     spent: number;
     activeSparks: number;
     cameraMode: CameraMode;
+    spectators: SpectatorStats;
   };
   getFireworks: () => Array<{ id: string; kind: FireworkKind; state: string; x: number; z: number }>;
   getCameraMode: () => CameraMode;
@@ -84,6 +86,7 @@ export class PyroBaySandboxApp {
   private readonly composer: EffectComposer;
   private readonly bloomPass: UnrealBloomPass;
   private readonly env: LakesideEnvironment;
+  private readonly spectators: LakesideSpectators;
   private readonly water: LakeWater;
   private readonly lights: DynamicLightPool;
   private readonly particles: PyroParticleSystem;
@@ -127,6 +130,8 @@ export class PyroBaySandboxApp {
   private lastSizzleAt = 0;
   private statusAccum = 0;
   private paused = false;
+  private watchBurstPos: Vec3 | null = null;
+  private crowdExcitement = 0;
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
@@ -160,9 +165,12 @@ export class PyroBaySandboxApp {
     this.composer.addPass(this.bloomPass);
     this.composer.addPass(new OutputPass());
 
-    // Environment, water reflections, and dynamic light pool
+    // Environment, spectators, water reflections, and dynamic light pool
     this.env = new LakesideEnvironment(this.scene);
     this.scene.add(this.env.group);
+
+    this.spectators = new LakesideSpectators();
+    this.scene.add(this.spectators.group);
 
     this.water = new LakeWater(width, height);
     this.scene.add(this.water.mesh);
@@ -179,8 +187,15 @@ export class PyroBaySandboxApp {
 
     this.pyro = new PyroRuntime(this.particles, {
       onSound: (evt) => this.playSpatialSound(evt),
-      onFlashLight: (pos, color, intensity, dist, decay) =>
-        this.lights.flash(pos, color, intensity, dist, decay),
+      onFlashLight: (pos, color, intensity, dist, decay) => {
+        this.lights.flash(pos, color, intensity, dist, decay);
+        if (intensity >= 6) {
+          if (pos.y > 4 || !this.watchBurstPos || this.crowdExcitement < 0.35) {
+            this.watchBurstPos = { x: pos.x, y: Math.max(pos.y, 4.5), z: pos.z };
+          }
+          this.crowdExcitement = Math.min(1, Math.max(this.crowdExcitement, pos.y > 5 ? 1.0 : 0.55));
+        }
+      },
       onSustainedLight: (key, pos, color, intensity, dist) =>
         this.lights.setSustained(key, pos, color, intensity, dist),
       onClearLight: (key) => this.lights.clearSustained(key),
@@ -304,6 +319,7 @@ export class PyroBaySandboxApp {
     this.graphicsQuality = quality;
     this.hud.setGraphicsQuality(quality);
     this.water.setQuality(quality);
+    this.spectators.setQuality(quality);
     this.bloomPass.strength = quality === 'high' ? 0.56 : 0.3;
     const dpr = quality === 'high' ? Math.min(window.devicePixelRatio || 1, 2) : Math.min(window.devicePixelRatio || 1, 1.35);
     this.renderer.setPixelRatio(dpr);
@@ -707,6 +723,8 @@ export class PyroBaySandboxApp {
     this.pyro.reset();
     this.particles.clear();
     this.lights.resetAll();
+    this.watchBurstPos = null;
+    this.crowdExcitement = 0;
     this.fuseSim.reArmAll();
     for (const vis of this.propVisuals.values()) {
       vis.setState('armed');
@@ -734,6 +752,8 @@ export class PyroBaySandboxApp {
     this.pyro.reset();
     this.particles.clear();
     this.lights.resetAll();
+    this.watchBurstPos = null;
+    this.crowdExcitement = 0;
     for (const v of this.propVisuals.values()) {
       this.propsGroup.remove(v.group);
       v.dispose();
@@ -900,6 +920,17 @@ export class PyroBaySandboxApp {
     this.particles.update(dt, flash.color, flash.strength);
     this.lights.update(dt);
 
+    // Spectators watching the fireworks
+    this.crowdExcitement = Math.max(0, this.crowdExcitement - dt * 0.32);
+    const effectiveExcitement =
+      this.particles.getActiveSparkCount() > 50
+        ? Math.max(this.crowdExcitement, 0.35)
+        : this.crowdExcitement;
+    this.spectators.update(dt, this.elapsedSec, {
+      burstPos: this.watchBurstPos,
+      excitement: effectiveExcitement,
+    });
+
     // Placement ring pulses
     const nextPulses: typeof this.pulses = [];
     for (const pulse of this.pulses) {
@@ -952,6 +983,7 @@ export class PyroBaySandboxApp {
           spent,
           activeSparks: this.particles.getActiveSparkCount(),
           cameraMode: this.controls.getMode(),
+          spectators: this.spectators.getStats(),
         };
       },
       getFireworks: () =>
@@ -997,6 +1029,7 @@ export class PyroBaySandboxApp {
     this.audio.dispose();
     this.particles.dispose();
     this.water.dispose();
+    this.spectators.dispose();
     this.env.dispose();
     this.composer.dispose();
     this.renderer.dispose();
